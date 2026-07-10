@@ -27,37 +27,37 @@ export default class WallpaperManager {
   }
 
   loadWallpapers() {
-    const [imgFiles, error] = OS.readdir(
-      this.config.wallpapersDirectory,
-    );
-    if (error !== 0) {
-      throw new Error(
-        "Failed to read wallpapers directory:\n" +
-          this.config.wallpapersDirectory,
-      );
-    }
-    const wallpapers = imgFiles.filter(
-      (name) =>
-        name !== "." && name !== ".." && this.isSupportedImageFormat(name),
-    ).map((name) => {
-      const [stats, error] = OS.stat(
-        this.config.wallpapersDirectory.concat(name),
-      );
-
-      if (error) {
+    const wallpapers = [];
+    const traverse = (dirPath, relativeDir = "") => {
+      const [files, error] = OS.readdir(dirPath);
+      if (error !== 0) {
         throw new Error(
-          "Failed to read wallpaper stat for:\n" +
-            this.config.wallpapersDirectory.concat(name),
+          "Failed to read wallpapers directory:\n" + dirPath,
         );
       }
-      const { dev, ino } = stats;
-      return {
-        name,
-        uniqueId: `${dev}${ino}`.concat(
-          ".png",
-        ),
-      };
-    });
+      for (const name of files) {
+        if (name === "." || name === "..") {
+          continue;
+        }
+        const fullPath = dirPath.concat(name);
+        const [stats, statError] = OS.stat(fullPath);
+        if (statError) {
+          throw new Error("Failed to read wallpaper stat for:\n" + fullPath);
+        }
+
+        if ((stats.mode & OS.S_IFMT) === OS.S_IFDIR) {
+          traverse(fullPath.concat("/"), relativeDir.concat(name, "/"));
+        } else if (this.isSupportedImageFormat(name)) {
+          const { dev, ino } = stats;
+          wallpapers.push({
+            name: relativeDir.concat(name),
+            uniqueId: `${dev}${ino}`.concat(".png"),
+          });
+        }
+      }
+    };
+
+    traverse(this.config.wallpapersDirectory);
 
     if (!wallpapers.length) {
       throw new SystemError(

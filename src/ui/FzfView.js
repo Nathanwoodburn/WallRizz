@@ -108,7 +108,7 @@ export class FzfView {
       throw new SystemError("Error", previewer.stderr || "No item selected.");
     }
 
-    const wallpaper = previewer.stdout.split("\n")[0].trim();
+    const wallpaper = previewer.stdout.split("\n")[0].trim().replace(/^"|"$/g, "");
     const selection = this.wallpapers.find((wp) => wp.name === wallpaper);
     await this.handleSelection(selection);
     throw EXIT;
